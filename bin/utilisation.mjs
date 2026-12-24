@@ -12,21 +12,9 @@
 // Sortie : {"windows":[…],"note":"…"}
 
 import { gestion } from "./jeton.mjs";
+import { nom } from "./noms.mjs";
 
 const dossier = process.argv[2];
-
-const NOMS = {
-  nvidia: "NVIDIA",
-  codex: "Codex",
-  claude: "Claude",
-  openrouter: "OpenRouter",
-  gemini: "Gemini",
-  deepseek: "DeepSeek",
-};
-
-function nom(fournisseur) {
-  return NOMS[fournisseur] ?? fournisseur;
-}
 
 async function lire(chemin) {
   try {

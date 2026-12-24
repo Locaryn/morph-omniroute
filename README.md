@@ -45,8 +45,18 @@ réinstallation les retrouve.
 
 ## Prérequis
 
-Node.js 22 (22.22.2 ou plus) ou Node.js 24, depuis [nodejs.org](https://nodejs.org).
-Le dossier le dit clairement s'il manque.
+Rien à installer. OmniRoute demande Node.js 22 (22.22.2 ou plus) ou 24 à 26 : si
+cet ordinateur ne l'a pas, Locaryn (0.4.75 ou plus) télécharge la bonne version
+depuis nodejs.org, vérifie son empreinte, et la garde pour ses passerelles sans
+toucher au système. Une version antérieure de Locaryn demande d'installer Node.js
+soi-même.
+
+## Quand quelque chose bloque
+
+Le dossier OmniRoute montre chaque étape — autorisation, Node.js, installation,
+démarrage, accès, fournisseurs, modèles — et un bouton sur celle qui bloque.
+« Copier le diagnostic » rassemble l'état et les derniers messages, sans aucune
+clé, pour demander de l'aide.
 
 ## Le premier démarrage est long
 
@@ -114,15 +124,22 @@ une dizaine qui répondent, une soixantaine en 404 « not found for account ».
 La seule source juste est l'essai. Pour chaque connexion gratuite,
 `bin/sonder.mjs` envoie une requête d'un jeton à chaque modèle, au rythme que
 le fournisseur tolère (NVIDIA : 40 par minute), et garde le résultat dans
-`<passerelle>/locaryn/sondes.json`. `bin/disponibles.mjs` ne propose que ce qui
+`<passerelle>/locaryn/sondes.json`. L'essai part toutes les 3 secondes au plus
+vite et s'arrête une minute dès la première limite : le quota sert d'abord à la
+conversation. `bin/disponibles.mjs` ne propose que ce qui
 a répondu ; un modèle pas encore essayé reste proposé le temps de l'essai.
 
 | Résultat | Réessayé après |
 |---|---|
-| a répondu | 6 h |
+| a répondu | 24 h |
 | 404 / 400 (retiré, fermé au compte) | 7 jours |
-| aucune réponse en 60 s, 5xx | 1 h |
-| 429 (limite de débit) | 10 min |
+| aucune réponse en 60 s, 5xx | 5 min ; masqué après 3 essais vains, revu le lendemain |
+| 401 / 403 (clé refusée) | 10 min, ou dès que la clé change |
+| 429 (limite de débit) | dans la même série d'essais, après une minute |
+
+Seuls un 404 ou un 400, et trois essais vains, masquent un modèle : une limite ou
+une clé refusée ne disent rien de lui. Une clé refusée se lit sur la ligne « Vos
+fournisseurs » du dossier.
 
 Ne sont essayés que les modèles qui ne coûtent rien : les fournisseurs
 entièrement gratuits (NVIDIA) et les connexions qu'OmniRoute limite déjà aux

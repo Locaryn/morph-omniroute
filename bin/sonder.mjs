@@ -6,7 +6,9 @@
 // Usage : node sonder.mjs <dossier de la passerelle>
 
 import {
+  auRepos,
   connexionsActives,
+  empreinteDesCles,
   essaiEnCours,
   essayable,
   essayerTout,
@@ -15,6 +17,7 @@ import {
   lireSondes,
   modelesDe,
   poserVerrou,
+  sondesDesCles,
   specialise,
   synchroniser,
 } from "./catalogue.mjs";
@@ -33,13 +36,23 @@ async function principal() {
   if (essaiEnCours(passerelle)) return;
   poserVerrou(passerelle);
   try {
-    const sondes = lireSondes(passerelle);
-    const file = [];
-    for (const c of (await connexionsActives(passerelle)).filter(essayable)) {
+    const connexions = (await connexionsActives(passerelle)).filter(essayable);
+    const sondes = sondesDesCles(lireSondes(passerelle), connexions);
+    // Un fournisseur à la fois : chacun a sa limite, et une clé refusée chez
+    // l'un n'arrête pas les essais des autres.
+    const files = new Map();
+    for (const c of connexions) {
       await synchroniser(passerelle, c).catch((e) => console.error(e.message));
-      file.push(...aEssayer(c.provider, await modelesDe(passerelle, c), sondes));
+      const ids = await modelesDe(passerelle, c);
+      files.set(c.provider, [...(files.get(c.provider) ?? []), ...aEssayer(c.provider, ids, sondes)]);
     }
-    if (file.length) await essayerTout(passerelle, file);
+    for (const [provider, file] of files) {
+      const uniques = [...new Set(file)];
+      const cle = empreinteDesCles(connexions, provider);
+      if (uniques.length && !auRepos(passerelle, provider, cle)) {
+        await essayerTout(passerelle, provider, uniques, cle);
+      }
+    }
   } finally {
     leverVerrou(passerelle);
   }

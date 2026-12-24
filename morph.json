@@ -2,7 +2,7 @@
   "$schema": "https://locaryn.dev/schema/morph.json/v0.1",
   "apiVersion": "0.1",
   "name": "morph-omniroute",
-  "version": "1.0.0-beta.12",
+  "version": "1.0.0-beta.13",
   "description": "Passerelle OmniRoute : une seule adresse pour des centaines de modèles — Claude, GPT, Gemini, Llama, et des modèles gratuits dès l'installation. Locaryn l'installe, la démarre sur la boucle locale et obtient sa clé : il n'y a rien à copier.",
   "author": "Locaryn Team",
   "license": "Apache-2.0",
@@ -24,7 +24,7 @@
       "requireApproval": false
     },
     "shell": {
-      "reason": "Installer OmniRoute dans le dossier de Locaryn, la démarrer, l'arrêter et lui demander sa clé — avec les commandes déclarées ici et aucune autre.",
+      "reason": "Installer OmniRoute dans le dossier de Locaryn, avec son propre Node.js si le vôtre ne convient pas, la démarrer, l'arrêter et lui demander sa clé — avec les commandes déclarées ici et aucune autre.",
       "scope": "always"
     }
   },
@@ -81,12 +81,13 @@
       "start_timeout_seconds": 180,
       "health_url": "http://127.0.0.1:20128/api/monitoring/health",
       "dashboard_url": "http://127.0.0.1:20128/dashboard",
-      "install_hint": "Locaryn installe OmniRoute lui-même. Il faut Node.js 22 (22.22.2 ou plus) ou 24 : nodejs.org.",
+      "install_hint": "Locaryn installe OmniRoute lui-même, et Node.js s'il manque.",
       "install": {
         "kind": "npm",
         "package": "omniroute",
         "version": "3.8.50",
-        "probe_bin": "omniroute"
+        "probe_bin": "omniroute",
+        "node": ">=22.22.2 <23 || >=24.0.0 <27"
       },
       "usage_command": [
         "node",
@@ -100,7 +101,8 @@
           "{{gateway_dir}}"
         ],
         "list": "models",
-        "id_field": "id"
+        "id_field": "id",
+        "checked": true
       },
       "after_start": [
         [
@@ -175,6 +177,14 @@
   "beta": true,
   "stability": "untested",
   "versions": [
+    {
+      "version": "1.0.0-beta.13",
+      "is_beta": true,
+      "summary": "Une clé refusée ou une limite de débit ne vide plus la liste : le dossier dit quel compte pose problème, et reprend seul dès que la clé est remplacée. Les modèles gratuits sont marqués comme tels. Avec Locaryn 0.4.75, Node.js s'installe tout seul s'il manque.",
+      "tag": "v1.0.0-beta.13",
+      "released_at": "2026-12-23",
+      "install_source": "Locaryn/morph-omniroute@v1.0.0-beta.13"
+    },
     {
       "version": "1.0.0-beta.12",
       "is_beta": true,

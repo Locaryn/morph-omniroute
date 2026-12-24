@@ -14,11 +14,12 @@
  * - **Afficher le tableau de bord dans un cadre.** OmniRoute l'interdit
  *   (`X-Frame-Options: DENY`) : le cadre restait blanc. Il s'ouvre dans le
  *   navigateur depuis la carte de la passerelle.
- * - **Exiger une clé.** OmniRoute converse sans clé, et Locaryn obtient
- *   lui-même celle qui ouvre la liste des modèles.
+ * - **Parler de la clé.** Locaryn obtient lui-même celle qui ouvre la liste
+ *   des modèles, et la même carte dit où elle en est. Collée ici, une clé de
+ *   fournisseur (NVIDIA…) ne pouvait pas marcher : elle se branche dans le
+ *   tableau de bord.
  *
- * Tout passe par l'hôte : le panneau n'ouvre aucune connexion lui-même et ne
- * peut pas relire la clé qu'il a fait écrire. */
+ * Tout passe par l'hôte : le panneau n'ouvre aucune connexion lui-même. */
 (function () {
   "use strict";
 
@@ -80,7 +81,6 @@
       this.busy = false;
       this.message = null;
       this.error = null;
-      this.editingKey = false;
       this.timer = null;
     }
 
@@ -91,11 +91,15 @@
       // relire l'état régulièrement évite une liste vide sous une passerelle
       // qui répond déjà. Une sonde toutes les quatre secondes, pas plus.
       var self = this;
+      var tours = 0;
       this.timer = window.setInterval(function () {
         // En silence : l'écran ne se redessine que si quelque chose a changé.
         // Redessiné toutes les quatre secondes, il clignotait pendant toute
         // l'installation et le préchauffage de la passerelle.
-        if (!self.running && !self.busy) self.load(false, true);
+        // En marche, la liste se resserre au fil des essais : on la relit plus
+        // rarement.
+        tours += 1;
+        if (!self.busy && (!self.running || tours % 5 === 0)) self.load(false, true);
       }, 4000);
     }
 
@@ -110,9 +114,12 @@
       return JSON.stringify([
         this.running,
         this.error,
-        this.models.length,
+        // Un essai terminé masque un modèle ou le marque gratuit sans changer
+        // leur nombre.
+        this.models.map(function (m) {
+          return m.id + (m.available === false ? "-" : "") + (m.prompt_price_per_m === 0 ? "*" : "");
+        }),
         this.provider && this.provider.active_model,
-        this.provider && this.provider.has_key,
       ]);
     }
 
@@ -143,24 +150,6 @@
       } finally {
         this.busy = false;
         if (!silencieux || this.empreinte() !== avant) this.render();
-      }
-    }
-
-    async saveKey(value) {
-      var api = bridge();
-      if (!api || !value.trim()) return;
-      this.busy = true;
-      this.error = null;
-      this.render();
-      try {
-        await api.providers.setKey(PROVIDER, value.trim());
-        this.message = "Clé enregistrée dans le trousseau du système.";
-        this.editingKey = false;
-        await this.load(true);
-      } catch (e) {
-        this.error = String((e && e.message) || e);
-        this.busy = false;
-        this.render();
       }
     }
 
@@ -198,80 +187,10 @@
       });
     }
 
-    renderKey(root) {
-      var self = this;
-      var a = this.provider && this.provider.has_key;
-      var carte = el("div", "locaryn-card locaryn-cloud-key");
-      var tete = el("div", "locaryn-field-head");
-      tete.style.marginBottom = "8px";
-      var titre = el("h3", null, "La clé d'accès à OmniRoute");
-      titre.style.cssText = "margin:0;font-size:13px";
-      tete.appendChild(titre);
-      tete.appendChild(
-        el("span", "locaryn-tag" + (a ? " locaryn-tag-installed" : ""), a ? "Obtenue" : "En attente"),
-      );
-      carte.appendChild(tete);
-      carte.appendChild(
-        el(
-          "p",
-          "locaryn-cloud-help",
-          a
-            ? "Locaryn l'a obtenue auprès d'OmniRoute et la garde dans le trousseau du système. " +
-                "Vous n'avez rien à faire."
-            : "Locaryn la demande à OmniRoute dès que la passerelle répond. En l'attendant, la " +
-                "conversation fonctionne déjà : seule la liste complète des modèles en a besoin.",
-        ),
-      );
-
-      if (this.editingKey) {
-        var ligne = el("div", "locaryn-cloud-key-row");
-        var champ = el("input", "locaryn-input");
-        champ.type = "password";
-        champ.autocomplete = "off";
-        champ.placeholder = "Clé créée dans le tableau de bord d'OmniRoute";
-        var valider = el("button", "locaryn-btn-primary", this.busy ? "…" : "Enregistrer");
-        valider.type = "button";
-        valider.disabled = this.busy;
-        valider.addEventListener("click", function () {
-          self.saveKey(champ.value);
-        });
-        champ.addEventListener("keydown", function (event) {
-          if (event.key === "Enter") self.saveKey(champ.value);
-          if (event.key === "Escape") {
-            self.editingKey = false;
-            self.render();
-          }
-        });
-        var annuler = el("button", "locaryn-chip", "Annuler");
-        annuler.type = "button";
-        annuler.addEventListener("click", function () {
-          self.editingKey = false;
-          self.render();
-        });
-        ligne.appendChild(champ);
-        ligne.appendChild(valider);
-        ligne.appendChild(annuler);
-        carte.appendChild(ligne);
-      } else {
-        // Remplacer la clé reste possible — une clé révoquée dans le tableau
-        // de bord, par exemple — mais ce n'est plus le chemin ordinaire.
-        var remplacer = el("button", "locaryn-chip", a ? "Remplacer la clé" : "Coller une clé");
-        remplacer.type = "button";
-        remplacer.addEventListener("click", function () {
-          self.editingKey = true;
-          self.render();
-        });
-        carte.appendChild(remplacer);
-      }
-      root.appendChild(carte);
-    }
-
     render() {
       var self = this;
       this.textContent = "";
       var root = el("div", "locaryn-cloud-dashboard");
-
-      this.renderKey(root);
 
       if (this.error) root.appendChild(el("div", "locaryn-cloud-error", this.error));
       else if (this.message) root.appendChild(el("div", "locaryn-cloud-notice", this.message));
@@ -354,7 +273,7 @@
             "locaryn-cloud-empty",
             this.busy
               ? "Vérification d'OmniRoute…"
-              : "Démarrez la passerelle ci-dessus pour voir les modèles qu'elle route.",
+              : "Les modèles s'afficheront ici dès que la passerelle tournera.",
           ),
         );
         return;
@@ -370,7 +289,7 @@
             "div",
             "locaryn-cloud-empty",
             this.models.length === 0
-              ? "La liste des modèles s'ouvre avec la clé d'accès, que Locaryn obtient dans un instant."
+              ? "Aucun modèle pour l'instant : la carte ci-dessus dit ce qui manque."
               : "Aucun modèle ne correspond.",
           ),
         );
@@ -386,13 +305,12 @@
         gauche.appendChild(el("div", "locaryn-cloud-model-id", m.id));
         var faits = el("div", "locaryn-cloud-model-facts");
         faits.appendChild(el("span", null, contexte(m.context_length) + " jetons"));
-        faits.appendChild(
-          el(
-            "span",
-            null,
-            prix(m.prompt_price_per_m) + " / " + prix(m.completion_price_per_m) + " par M",
-          ),
-        );
+        var entree = prix(m.prompt_price_per_m);
+        var sortie = prix(m.completion_price_per_m);
+        // « — / — par M » n'apprenait rien ; « gratuit / gratuit » non plus.
+        if (entree !== sortie) entree += " / " + sortie + " par M";
+        else if (entree !== "gratuit" && entree !== "—") entree += " par M";
+        if (entree !== "—") faits.appendChild(el("span", null, entree));
         if (m.supports_tools) faits.appendChild(el("span", null, "outils"));
         if ((m.modality || "").indexOf("image") !== -1) faits.appendChild(el("span", null, "vision"));
         gauche.appendChild(faits);
